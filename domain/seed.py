@@ -1,7 +1,7 @@
 """Prepare the fictional Reed Hall screening program and audience controls."""
 from runtime.errors import BusinessError
 
-from domain import curation, programming, shortlist_release
+from domain import curation, meter, programming, sensory_review, shortlist_release
 
 AUDIENCE="REED-GUEST"
 AS_OF=17500
@@ -64,5 +64,31 @@ def demo(conn):
         shortlist_release.issue(conn,{"draft":"QUIET-FIRST","issue":"SHEET-SECOND","proof":"RIVER-PAGE2","as_of":AS_OF})
     except BusinessError as exc:
         error=str(exc)
+    # The decibel meter used on PINE-19 is reported out of calibration; the late report
+    # still traces the reading taken inside the drift window and withdraws that signed line.
+    traced=meter.record_fault(conn,{"fault":"FAULT-PINE","meter":"PROBE-PINE-19","recorded_at":AS_OF+600,
+                                    "window_start":17000,"window_end":17400,"reason":"示例分贝仪失准"})
+    withdrawn=shortlist_release.visible(conn,{"issue":"SHEET-FIRST","as_of":AS_OF})
+    meter.recalibrate(conn,{"fault":"FAULT-PINE","recalibration":"RECAL-PINE",
+                            "passed_at":17450,"record_ref":"CERT-PINE-1"})
+    sensory_review.record(conn,{"code":"CHECK-PINE-FRESH","showing":"PINE-19","version":1,"observed":17460,
+                                "maximum_db":46,"aisle_lux":17,"captions_verified":True,
+                                "flashing_seen":False,"setup_ref":"PROBE-PINE-FRESH"})
+    recovered=pine_recovered_snapshot(conn)
     return {"original":found,"staged_revision":moved["version"],"draft_stayed_current":not unchanged["stale"],
-            "issued":sheet["issue"]["code"],"after_right_revoked":current,"double_issue_guard":error}
+            "issued":sheet["issue"]["code"],"after_right_revoked":current,"double_issue_guard":error,
+            "meter_fault_traced_readings":traced["affected_count"],
+            "signed_sheet_after_meter_fault":withdrawn,
+            "old_line_stays_withdrawn":withdrawn_suppressed(withdrawn),
+            "recovered_showing":recovered}
+
+
+def pine_recovered_snapshot(conn):
+    options=curation.snapshot(conn,AUDIENCE,AS_OF,3)["options"]
+    pine=next((row for row in options if row["showing"]=="PINE-19"),None)
+    return {"back_in_recommendations":pine is not None,
+            "uses_new_reading":pine["sensory_ref"]=="CHECK-PINE-FRESH" if pine else False}
+
+
+def withdrawn_suppressed(view):
+    return [row for row in view["suppressed"] if row["reason"]=="meter_reading_withdrawn"]

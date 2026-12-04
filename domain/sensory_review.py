@@ -1,6 +1,7 @@
 """Record observed screening conditions and filter stale or contradictory evidence."""
 from runtime.errors import BusinessError
 
+from domain import meter
 from domain.input import boolean, code, integer, require_row, transition
 from domain.programming import revision
 
@@ -46,10 +47,12 @@ def latest(conn,config,as_of):
     return dict(item) if item else None
 
 
-def issues(config,proof,as_of):
+def issues(conn,config,proof,as_of):
     if not proof:
         return ["missing_rehearsal"]
     reasons=[]
+    if meter.reading_issue(conn,proof):
+        reasons.append(meter.UNTRUSTED_REASON)
     if as_of-proof["observed"]>FRESHNESS or config["starts"]-proof["observed"]>FRESHNESS:
         reasons.append("rehearsal_expired")
     if proof["maximum_db"]>config["volume_cap"]:
@@ -63,7 +66,7 @@ def issues(config,proof,as_of):
 
 def proof_for(conn,config,as_of):
     proof=latest(conn,config,as_of)
-    problem=issues(config,proof,as_of)
+    problem=issues(conn,config,proof,as_of)
     if problem:
         raise BusinessError("Current screening rehearsal failed: "+", ".join(problem))
     return proof
@@ -74,7 +77,7 @@ def describe(conn,data):
     moment=integer(data,"as_of")
     witnessed=latest(conn,config,moment)
     return {"showing":config["showing"],"version":config["version"],"observed":witnessed,
-            "problems":issues(config,witnessed,moment)}
+            "problems":issues(conn,config,witnessed,moment)}
 
 
 def eligible_for_audience(config,proof,audience):
@@ -110,8 +113,8 @@ def compare_rehearsals(conn,data):
     if any(first[name]!=next_one[name] for name in identity) or first["observed"]>=next_one["observed"]:
         raise BusinessError("Compare successive measurements for the same exact screening revision")
     config=revision(conn,first["showing"],first["version"])
-    older=issues(config,first,next_one["observed"])
-    current=issues(config,next_one,next_one["observed"])
+    older=issues(conn,config,first,next_one["observed"])
+    current=issues(conn,config,next_one,next_one["observed"])
     return {"showing":first["showing"],"version":first["version"],
             "volume_delta_db":next_one["maximum_db"]-first["maximum_db"],
             "aisle_delta_lux":next_one["aisle_lux"]-first["aisle_lux"],
@@ -128,7 +131,7 @@ def monitor(conn,data):
         if config["starts"]<moment:
             continue
         found=latest(conn,config,moment)
-        problems=issues(config,found,moment)
+        problems=issues(conn,config,found,moment)
         if problems:
             notices.append({"showing":row["code"],"version":row["active"],"problems":problems})
     return {"rehearsals_to_repeat":notices}
@@ -149,7 +152,7 @@ def rehearsal_queue(conn,data):
     for item in items:
         config=revision(conn,item["code"],item["version"])
         witness=latest(conn,config,as_of)
-        if errors:=issues(config,witness,as_of):
+        if errors:=issues(conn,config,witness,as_of):
             jobs.append({"showing":item["code"],"version":item["version"],
                          "duty":"public" if item["active"]==item["version"] else "draft",
                          "starts":config["starts"],"problems":errors})

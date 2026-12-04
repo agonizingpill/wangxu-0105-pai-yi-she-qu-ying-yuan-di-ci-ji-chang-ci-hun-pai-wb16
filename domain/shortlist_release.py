@@ -1,7 +1,7 @@
 """Issue and recover audience shortlists with current audience permission and playback proof."""
 from runtime.errors import BusinessError
 
-from domain import audience, curation, programming, sensory_review
+from domain import audience, curation, meter, programming, sensory_review
 from domain.input import code, integer, require_row, transition, value
 
 
@@ -64,6 +64,13 @@ def retract(conn,data):
 
 def inspect_choice(conn,choice,profile,moment):
     recorded=programming.show(conn,choice["showing"])
+    frozen=conn.execute(
+        "SELECT * FROM sensory_rechecks WHERE code=?", (choice["sensory_ref"],),
+    ).fetchone()
+    # A signed entry that cited an out-of-calibration reading stays withdrawn forever:
+    # a passing recalibration only qualifies new readings, it never restores this line.
+    if frozen is not None and meter.reading_issue(conn,dict(frozen)):
+        return meter.WITHDRAWN_REASON
     if recorded["active"]!=choice["version"] or recorded["state"]!="open":
         return "revision_changed"
     config=programming.revision(conn,choice["showing"],choice["version"])

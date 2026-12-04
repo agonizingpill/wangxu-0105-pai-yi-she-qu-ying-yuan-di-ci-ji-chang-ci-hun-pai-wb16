@@ -1,5 +1,5 @@
 """Expose independent programming, observed constraints and printed suggestion actions."""
-from domain import audience, curation, programming, sensory_review, shortlist_release
+from domain import audience, curation, meter, programming, sensory_review, shortlist_release
 
 ANY=("admin","operator","viewer")
 STAFF=("admin","operator")
@@ -26,9 +26,11 @@ OPERATIONS={
     "release-shortlist":wrap(shortlist_release.issue,ADMIN),"retract-shortlist":wrap(shortlist_release.retract,ADMIN),
     "public-shortlist":wrap(shortlist_release.visible,ANY),"discard-shortlist":wrap(shortlist_release.discard,STAFF),
     "rehearsal-queue":wrap(sensory_review.rehearsal_queue,STAFF),"programming-mix":wrap(curation.programming_mix,STAFF),
+    "record-meter-fault":wrap(meter.record_fault,STAFF),"recalibrate-meter":wrap(meter.recalibrate,STAFF),
+    "meter-fault-registry":wrap(meter.registry,STAFF),
     "recent-shortlist":wrap(shortlist_release.most_recent_sheet,STAFF),"issued-sheets":wrap(shortlist_release.history,STAFF),"circulation-report":wrap(shortlist_release.circulation_report,STAFF),
 }
 NO_REPLAY=frozenset(name for name in OPERATIONS if name in {
     "public-calendar","rehearsal-card","rehearsal-log","repeat-monitor","audience-summary",
-    "rehearsal-queue","programming-mix","recent-shortlist","compare-shortlist","curation-summary","showing-explanation","public-shortlist","issued-sheets","circulation-report",
+    "rehearsal-queue","programming-mix","recent-shortlist","compare-shortlist","curation-summary","showing-explanation","public-shortlist","issued-sheets","circulation-report","meter-fault-registry",
 })

@@ -31,7 +31,7 @@ def options(conn,profile,as_of):
     observations=audience.watch_history(conn,profile["code"])
     for config in programming.public_calendar(conn,{"as_of":as_of})["published"]:
         proof=sensory_review.latest(conn,config,as_of)
-        problem=sensory_review.issues(config,proof,as_of)
+        problem=sensory_review.issues(conn,config,proof,as_of)
         if config["arrangement"]!="gentle":
             problem.append("non_gentle_configuration")
         if not audience.time_fit(profile,config):

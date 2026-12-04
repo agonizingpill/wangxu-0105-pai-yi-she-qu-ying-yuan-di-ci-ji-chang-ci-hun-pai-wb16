@@ -72,6 +72,17 @@ CREATE TABLE shortlist_retractions(
   short_code TEXT PRIMARY KEY REFERENCES printed_shortlists(code), withdrawn_at INTEGER NOT NULL,
   reason TEXT NOT NULL, record_ref TEXT NOT NULL UNIQUE
 );
+CREATE TABLE meter_faults(
+  code TEXT PRIMARY KEY, meter TEXT NOT NULL,
+  recorded_at INTEGER NOT NULL, window_start INTEGER NOT NULL, window_end INTEGER NOT NULL,
+  reason TEXT NOT NULL, state TEXT NOT NULL DEFAULT 'open' CHECK(state IN ('open','recalibrated')),
+  CHECK(window_start<=window_end)
+);
+CREATE INDEX meter_faults_by_meter ON meter_faults(meter,window_start,window_end);
+CREATE TABLE meter_recalibrations(
+  code TEXT PRIMARY KEY, fault TEXT NOT NULL UNIQUE REFERENCES meter_faults(code),
+  meter TEXT NOT NULL, passed_at INTEGER NOT NULL, record_ref TEXT NOT NULL UNIQUE
+);
 CREATE TABLE cinema_desk_events(
   id INTEGER PRIMARY KEY, subject TEXT NOT NULL, transition TEXT NOT NULL, detail TEXT NOT NULL
 );

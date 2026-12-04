@@ -12,8 +12,8 @@ class SensoryTest(CinemaCase):
 
     def test_expired_rehearsal_is_held(self):
         config=programming.revision(self.db,"FOG-18",1)
-        self.assertIn("rehearsal_expired",sensory_review.issues(config,{"observed":1,"maximum_db":40,
-                                    "flashing_seen":0,"aisle_lux":20},AS_OF))
+        self.assertIn("rehearsal_expired",sensory_review.issues(self.db,config,{"observed":1,"maximum_db":40,
+                                    "flashing_seen":0,"aisle_lux":20,"setup_ref":"PROBE-FOG-18"},AS_OF))
 
     def test_regular_configuration_does_not_excuse_new_flashing(self):
         bad=self.check(flashing_seen=True)
